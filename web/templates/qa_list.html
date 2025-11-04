@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Q&A - Smart Company Discovery Assistant{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <h1>Manage Q&A Pairs</h1>
+        <button class="btn" onclick="showCreateForm()">Create New Q&A</button>
+    </div>
+    
+    <!-- Search and Filters -->
+    <div style="margin-bottom: 1.5rem;">
+        <form method="GET" action="/qa" style="display: flex; gap: 1rem; align-items: end;">
+            <div class="form-group" style="flex: 1; margin-bottom: 0;">
+                <label for="search">Search:</label>
+                <input type="search" id="search" name="search" value="{{ Search or '' }}" placeholder="Search questions or answers...">
+            </div>
+            <input type="hidden" name="page" value="1">
+            <input type="hidden" name="sort" value="{{ SortBy }}">
+            <input type="hidden" name="order" value="{{ Order }}">
+            <button type="submit" class="btn">Search</button>
+            {% if Search %}
+            <a href="/qa" class="btn" style="background-color: #95a5a6;">Clear</a>
+            {% endif %}
+        </form>
+    </div>
+    
+    <!-- Q&A Table -->
+    <div style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr style="background-color: #ecf0f1; border-bottom: 2px solid #bdc3c7;">
+                    <th style="padding: 0.75rem; text-align: left;">
+                        <a href="?page={{ Page }}&sort=id&order={% if SortBy == 'id' and Order == 'asc' %}desc{% else %}asc{% endif %}&search={{ Search or '' }}" style="color: #2c3e50; text-decoration: none;">
+                            ID {% if SortBy == 'id' %}{% if Order == 'asc' %}↑{% else %}↓{% endif %}{% endif %}
+                        </a>
+                    </th>
+                    <th style="padding: 0.75rem; text-align: left;">
+                        <a href="?page={{ Page }}&sort=question&order={% if SortBy == 'question' and Order == 'asc' %}desc{% else %}asc{% endif %}&search={{ Search or '' }}" style="color: #2c3e50; text-decoration: none;">
+                            Question {% if SortBy == 'question' %}{% if Order == 'asc' %}↑{% else %}↓{% endif %}{% endif %}
+                        </a>
+                    </th>
+                    <th style="padding: 0.75rem; text-align: left;">Answer</th>
+                    <th style="padding: 0.75rem; text-align: left;">
+                        <a href="?page={{ Page }}&sort=created_at&order={% if SortBy == 'created_at' and Order == 'asc' %}desc{% else %}asc{% endif %}&search={{ Search or '' }}" style="color: #2c3e50; text-decoration: none;">
+                            Created {% if SortBy == 'created_at' %}{% if Order == 'asc' %}↑{% else %}↓{% endif %}{% endif %}
+                        </a>
+                    </th>
+                    <th style="padding: 0.75rem; text-align: center;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if QAPairs %}
+                {% for qa_pair in QAPairs %}
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 0.75rem;">{{ qa_pair.id }}</td>
+                    <td style="padding: 0.75rem; max-width: 300px; word-wrap: break-word;">{{ qa_pair.question }}</td>
+                    <td style="padding: 0.75rem; max-width: 400px; word-wrap: break-word;">{{ qa_pair.answer }}</td>
+                    <td style="padding: 0.75rem;">{{ qa_pair.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td style="padding: 0.75rem; text-align: center;">
+                        <button class="btn" style="padding: 0.5rem 1rem; font-size: 0.9rem; margin-right: 0.5rem;" onclick="editQA({{ qa_pair.id }})">Edit</button>
+                        <button class="btn btn-danger" style="padding: 0.5rem 1rem; font-size: 0.9rem;" onclick="deleteQA({{ qa_pair.id }}, '{{ qa_pair.question|replace("'", "\\'") }}')">Delete</button>
+                    </td>
+                </tr>
+                {% endfor %}
+                {% else %}
+                <tr>
+                    <td colspan="5" style="padding: 2rem; text-align: center; color: #7f8c8d;">No Q&A pairs found. Create one to get started!</td>
+                </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- Pagination -->
+    {% if Pages > 1 %}
+    <div style="margin-top: 2rem; display: flex; justify-content: center; gap: 0.5rem; align-items: center;">
+        {% if Page > 1 %}
+        <a href="?page={{ Page - 1 }}&sort={{ SortBy }}&order={{ Order }}&search={{ Search or '' }}" class="btn">Previous</a>
+        {% endif %}
+        
+        <span>Page {{ Page }} of {{ Pages }} (Total: {{ Total }})</span>
+        
+        {% if Page < Pages %}
+        <a href="?page={{ Page + 1 }}&sort={{ SortBy }}&order={{ Order }}&search={{ Search or '' }}" class="btn">Next</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<!-- Create/Edit Modal -->
+<div id="qaModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 1000;">
+    <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 2rem; border-radius: 8px; max-width: 600px; width: 90%; max-height: 90vh; overflow-y: auto;">
+        <h2 id="modalTitle">Create Q&A Pair</h2>
+        <form id="qaForm">
+            <input type="hidden" id="qaId" name="id">
+            <div class="form-group">
+                <label for="qaQuestion">Question:</label>
+                <textarea id="qaQuestion" name="question" required></textarea>
+            </div>
+            <div class="form-group">
+                <label for="qaAnswer">Answer:</label>
+                <textarea id="qaAnswer" name="answer" required></textarea>
+            </div>
+            <div style="display: flex; gap: 1rem; justify-content: flex-end;">
+                <button type="button" class="btn" style="background-color: #95a5a6;" onclick="closeModal()">Cancel</button>
+                <button type="submit" class="btn btn-success">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function showCreateForm() {
+    document.getElementById('modalTitle').textContent = 'Create Q&A Pair';
+    document.getElementById('qaId').value = '';
+    document.getElementById('qaQuestion').value = '';
+    document.getElementById('qaAnswer').value = '';
+    document.getElementById('qaModal').style.display = 'block';
+}
+
+function editQA(id) {
+    fetch(`/qa/${id}`, {
+        headers: {
+            'Accept': 'application/json'
+        }
+    })
+        .then(response => response.json())
+        .then(data => {
+            document.getElementById('modalTitle').textContent = 'Edit Q&A Pair';
+            document.getElementById('qaId').value = data.id;
+            document.getElementById('qaQuestion').value = data.question;
+            document.getElementById('qaAnswer').value = data.answer;
+            document.getElementById('qaModal').style.display = 'block';
+        })
+        .catch(error => {
+            alert('Error loading Q&A pair: ' + error.message);
+        });
+}
+
+function closeModal() {
+    document.getElementById('qaModal').style.display = 'none';
+}
+
+function deleteQA(id, question) {
+    if (!confirm(`Are you sure you want to delete this Q&A pair?\n\nQuestion: ${question}`)) {
+        return;
+    }
+    
+    fetch(`/qa/${id}`, {
+        method: 'DELETE'
+    })
+    .then(response => {
+        if (response.ok) {
+            location.reload();
+        } else {
+            alert('Error deleting Q&A pair');
+        }
+    })
+    .catch(error => {
+        alert('Error: ' + error.message);
+    });
+}
+
+document.getElementById('qaForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const id = document.getElementById('qaId').value;
+    const question = document.getElementById('qaQuestion').value.trim();
+    const answer = document.getElementById('qaAnswer').value.trim();
+    
+    if (!question || !answer) {
+        alert('Question and answer are required');
+        return;
+    }
+    
+    const url = id ? `/qa/${id}` : '/qa';
+    const method = id ? 'PUT' : 'POST';
+    
+    fetch(url, {
+        method: method,
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ question, answer })
+    })
+    .then(response => {
+        if (response.ok) {
+            location.reload();
+        } else {
+            alert('Error saving Q&A pair');
+        }
+    })
+    .catch(error => {
+        alert('Error: ' + error.message);
+    });
+});
+
+// Close modal on outside click
+document.getElementById('qaModal').addEventListener('click', function(e) {
+    if (e.target === this) {
+        closeModal();
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,58 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: company_discovery_db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: company_discovery
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  flask-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.flask
+    container_name: company_discovery_flask
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/company_discovery?sslmode=disable
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      FLASK_PORT: 5000
+    ports:
+      - "5000:5000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  fastapi-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.fastapi
+    container_name: company_discovery_fastapi
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/company_discovery?sslmode=disable
+      FLASK_SERVICE_URL: http://flask-service:5000
+      PORT: 8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      flask-service:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+

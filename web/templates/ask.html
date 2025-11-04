@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}Ask Question - Smart Company Discovery Assistant{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>Ask a Question</h1>
+    <p>Enter your question below and get an AI-powered answer based on our knowledge base.</p>
+    
+    <form id="askForm" class="form-group">
+        <div class="form-group">
+            <label for="question">Your Question:</label>
+            <textarea id="question" name="question" required placeholder="What is your refund policy?"></textarea>
+        </div>
+        
+        <button type="submit" class="btn" id="submitBtn">Ask Question</button>
+    </form>
+    
+    <div id="loading" style="display: none; margin-top: 1rem;">
+        <p>Processing your question...</p>
+    </div>
+    
+    <div id="answer" style="display: none; margin-top: 1.5rem;">
+        <h2>Answer:</h2>
+        <div class="card" style="background-color: #f8f9fa; padding: 1.5rem;">
+            <div id="answerText"></div>
+        </div>
+    </div>
+    
+    <div id="error" class="error" style="display: none; margin-top: 1rem;"></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('askForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const question = document.getElementById('question').value.trim();
+    if (!question) {
+        showError('Please enter a question');
+        return;
+    }
+    
+    // Hide previous results
+    document.getElementById('answer').style.display = 'none';
+    document.getElementById('error').style.display = 'none';
+    document.getElementById('loading').style.display = 'block';
+    document.getElementById('submitBtn').disabled = true;
+    
+    try {
+        const response = await fetch('/api/ask', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ question: question })
+        });
+        
+        const data = await response.json();
+        
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('submitBtn').disabled = false;
+        
+        if (response.ok && data.answer) {
+            document.getElementById('answerText').textContent = data.answer;
+            document.getElementById('answer').style.display = 'block';
+        } else {
+            showError(data.detail || data.error || 'Failed to get an answer. Please try again.');
+        }
+    } catch (error) {
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('submitBtn').disabled = false;
+        showError('Network error: ' + error.message);
+    }
+});
+
+function showError(message) {
+    const errorDiv = document.getElementById('error');
+    errorDiv.textContent = message;
+    errorDiv.style.display = 'block';
+}
+</script>
+{% endblock %}
